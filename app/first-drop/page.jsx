@@ -10,21 +10,24 @@ export const metadata = pageMetadata({
   path: '/first-drop'
 });
 
-export default function FirstDrop() {
+export default async function FirstDrop({ searchParams }) {
   const settings = checkoutSettings();
+  const { view } = await searchParams;
+  const modelView = view === 'men' || view === 'women' ? view : null;
+  const heading = modelView === 'men' ? 'Men’s First Drop' : modelView === 'women' ? 'Women’s First Drop' : 'First Drop';
   return (
     <>
       <section className="drop-banner">
         <div className="shell drop-intro">
           <div>
-            <h1>First Drop</h1>
+            <h1>{heading}</h1>
             <p>The Heavyweight Tee. One boxy fit, five colours.</p>
           </div>
           <FitGuide />
         </div>
       </section>
       <section className="shell shelf drop-shelf" aria-label="First Drop tees">
-        <ProductGrid />
+        <ProductGrid modelView={modelView} />
         <p className="drop-note">{settings.open ? settings.dispatch : 'Preorders are currently closed.'}</p>
       </section>
     </>

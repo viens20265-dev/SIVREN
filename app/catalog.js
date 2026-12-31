@@ -12,3 +12,14 @@ export const formatPrice = (amount) => new Intl.NumberFormat('en-IN', {
 }).format(amount);
 export const price = formatPrice(unitPrice);
 export const sizes = ['S', 'M', 'L', 'XL'];
+
+export function groupBagItems(bag) {
+  const variants = new Map();
+  for (const { colour, size } of bag) {
+    const key = `${colour}/${size}`;
+    const variant = variants.get(key);
+    if (variant) variant.quantity++;
+    else variants.set(key, { colour, size, quantity: 1 });
+  }
+  return [...variants.values()];
+}

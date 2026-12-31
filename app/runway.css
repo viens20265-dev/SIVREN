@@ -359,18 +359,16 @@ dialog::backdrop { background: #242b2247; }
   @keyframes drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
 }
 .runway-floor[data-tracking="true"][data-zoomed="false"] .runway-model {
-  left: calc(var(--gesture-x) * 1%);
-  transform: translate(-50%,calc(var(--gesture-y) * 1%)) scale(var(--gesture-scale));
+  left: 0;
+  transform: translate3d(calc(var(--gesture-x) - 50%), calc(var(--gesture-y) * 1%), 0) scale(var(--gesture-scale));
   opacity: var(--gesture-opacity);
   z-index: var(--gesture-depth);
   animation: none;
   transition: none;
 }
-.runway-floor[data-tracking="true"] {
-  background-color: var(--gesture-backdrop);
-  transition: none;
-  cursor: grabbing;
-}
+.runway-floor[data-tracking="true"] { cursor: grabbing; }
+.runway-floor[data-tracking="true"][data-zoomed="false"] .runway-model[data-recycle] { animation: none; }
+.runway-floor[data-handoff="true"] .runway-model { transition: none; }
 .runway-floor[data-tracking="true"] .tee-hit-area { cursor: grabbing; }
 .runway-floor[data-shop-motion="true"] .runway-model {
   transition-duration: var(--shop-duration);

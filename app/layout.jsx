@@ -3,6 +3,7 @@ import { PreviewProvider, StoreHeader } from './store';
 import '@fontsource-variable/instrument-sans';
 import './styles.css';
 import './runway.css';
+import './commerce.css';
 import { storefrontConfig } from '../lib/config.mjs';
 
 export const metadata = {

@@ -11,23 +11,28 @@ export function GarmentPhoto({ colour, view = 'garment', compact = false }) {
   );
 }
 
-export function LookbookPhoto({ colour, view = 'model', compact = false }) {
+export function LookbookPhoto({ colour, view = 'model', compact = false, modelView }) {
   const { name, backdrop } = products[colour];
+  const source = modelView ? `/runway-models/${modelView}-${colour}.webp` : `/runway-${colour}.webp`;
   return (
     <figure className={`collection-photo collection-photo--${view}${compact ? ' collection-photo--compact' : ''}`}
       style={{ '--look-backdrop': backdrop }}>
-      <img src={`/runway-${colour}.webp`} alt={compact ? '' : `${name} heavyweight tee, ${view === 'model' ? 'on the lookbook model' : 'lookbook close-up'}`} draggable="false" />
+      <img src={source} alt={compact ? '' : `${name} heavyweight tee, ${view === 'model' ? 'on the lookbook model' : 'lookbook close-up'}`} draggable="false" />
     </figure>
   );
 }
 
-export function ProductGrid() {
+export function ProductGrid({ modelView } = {}) {
   return (
     <div className="product-grid">
       {Object.entries(products).map(([slug, { name, swatch }]) => (
         <Link className="product-card" href={`/product/${slug}`} key={slug}>
-          <GarmentPhoto colour={slug} compact />
-          <div className="card-copy"><strong><span className="colour-dot" style={{ '--swatch': swatch }} aria-hidden="true" />{name}</strong><span>{price}</span></div>
+          {modelView ? <LookbookPhoto colour={slug} modelView={modelView} compact /> : <GarmentPhoto colour={slug} compact />}
+          <div className="card-copy">
+            <strong><span className="colour-dot" style={{ '--swatch': swatch }} aria-hidden="true" />{name}</strong>
+            <span>The Heavyweight Tee</span>
+            <span className="card-price">{price}</span>
+          </div>
         </Link>
       ))}
     </div>
