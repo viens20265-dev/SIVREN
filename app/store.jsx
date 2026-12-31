@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { price, products, sizes } from './catalog';
 import { GarmentPhoto, LookbookPhoto } from './product-grid';
@@ -10,6 +10,7 @@ import { FitGuide } from './fit-guide';
 
 const StoreContext = createContext(null);
 const sessionKey = 'sivren-store';
+export const bagItemLimit = 10;
 
 export function usePreviewStore() {
   return useContext(StoreContext);
@@ -23,9 +24,9 @@ function readItems(items) {
 
 function Modal({ dialogRef, title, children, sheet = false, sideOnDesktop = false, revealed,
   onRequestClose, onTransitionEnd }) {
-  const className = sheet ? `sheet${sideOnDesktop ? ' desktop-drawer' : ''}` : 'modal';
+  const layout = sheet ? `sheet${sideOnDesktop ? ' desktop-drawer' : ''}` : 'modal';
   return (
-    <dialog ref={dialogRef} className={className} aria-label={title} data-revealed={revealed}
+    <dialog ref={dialogRef} className={layout} aria-label={title} data-revealed={revealed}
       onKeyDownCapture={onRequestClose ? event => {
         if (event.key !== 'Escape' || event.target.closest('dialog') !== event.currentTarget) return;
         event.preventDefault();
@@ -52,7 +53,6 @@ function Modal({ dialogRef, title, children, sheet = false, sideOnDesktop = fals
 export function PreviewProvider({ children }) {
   const [session, setSession] = useState({ bag: [], completed: [] });
   const [ready, setReady] = useState(false);
-  const bagDialog = useRef(null);
   const { bag } = session;
   useEffect(() => {
     try {
@@ -67,9 +67,23 @@ export function PreviewProvider({ children }) {
     }
   }, [ready, session]);
 
-  function add(colour, size) {
-    setSession(current => ({ ...current, bag: [...current.bag, { colour, size }] }));
-    bagDialog.current.showModal();
+  const changeQuantity = useCallback((colour, size, change) => {
+    setSession(current => {
+      if (change === 1) {
+        if (current.bag.length >= bagItemLimit) return current;
+        return { ...current, bag: [...current.bag, { colour, size }] };
+      }
+      const index = current.bag.findIndex(item => item.colour === colour && item.size === size);
+      if (index < 0) return current;
+      return { ...current, bag: current.bag.filter((_, itemIndex) => itemIndex !== index) };
+    });
+  }, []);
+
+  function removeVariant(colour, size) {
+    setSession(current => ({
+      ...current,
+      bag: current.bag.filter(item => item.colour !== colour || item.size !== size)
+    }));
   }
 
   const completeOrder = useCallback((id, items) => {
@@ -88,41 +102,93 @@ export function PreviewProvider({ children }) {
   }, []);
 
   return (
-    <StoreContext.Provider value={{ ready, bag, completeOrder, count: bag.length, add, openBag: () => bagDialog.current.showModal() }}>
+    <StoreContext.Provider value={{ ready, bag, completeOrder, count: bag.length, changeQuantity, removeVariant }}>
       {children}
-      <Modal dialogRef={bagDialog} title="Your bag" sheet>
-        {bag.length === 0 ? <p>Your bag is empty.</p> : (
-          <ul className="bag-list">
-            {bag.map((item, index) => (
-              <li key={index}>
-                <div><strong>The Heavyweight Tee</strong><br />{products[item.colour].name} · {item.size} · {price}</div>
-                <button className="quiet" onClick={() => setSession(current => ({
-                  ...current, bag: current.bag.filter((_, itemIndex) => itemIndex !== index)
-                }))}>Remove</button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {bag.length > 0 && <Link className="primary checkout-link" href="/checkout" onClick={() => bagDialog.current.close()}>Continue to checkout</Link>}
-      </Modal>
     </StoreContext.Provider>
   );
 }
 
 export function StoreHeader() {
-  const { count, openBag } = useContext(StoreContext);
+  const { count } = useContext(StoreContext);
   const [expanded, setExpanded] = useState(false);
+  const [signedIn, setSignedIn] = useState(false);
+  const menu = useRef(null);
+  const menuButton = useRef(null);
+  const returnFocus = useRef(true);
+  const path = usePathname();
+  useEffect(() => {
+    function closeOnHistoryChange() {
+      if (!menu.current?.open) return;
+      returnFocus.current = false;
+      menu.current.close();
+    }
+    window.addEventListener('popstate', closeOnHistoryChange);
+    return () => window.removeEventListener('popstate', closeOnHistoryChange);
+  }, []);
+
+  useEffect(() => {
+    const request = new AbortController();
+    fetch('/api/auth', { cache: 'no-store', signal: request.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(data => { if (!request.signal.aborted) setSignedIn(Boolean(data?.signedIn)); })
+      .catch(() => {});
+    return () => request.abort();
+  }, [path]);
+
+  function openMenu() {
+    returnFocus.current = true;
+    menu.current.showModal();
+    setExpanded(true);
+  }
+
+  function followMenuLink() {
+    returnFocus.current = false;
+    menu.current.close();
+  }
+
   return (
     <header className="site-header">
       <div className="shell bar">
-        <button className="quiet" aria-expanded={expanded} aria-controls="site-menu" onClick={() => setExpanded(!expanded)}>Menu</button>
-        <Link className="wordmark" href="/" onClick={() => setExpanded(false)}>SIVREN</Link>
-        <button className="quiet bag-button" onClick={openBag}>Bag <span>{count}</span></button>
+        <button ref={menuButton} className="quiet menu-trigger" aria-haspopup="dialog" aria-expanded={expanded}
+          aria-controls="site-menu" onClick={openMenu}>Menu</button>
+        <Link className="wordmark" href="/">SIVREN</Link>
+        <div className="header-actions">
+          <Link className="quiet header-account" href={signedIn ? '/account' : '/sign-in'} prefetch={false}>
+            {signedIn ? 'Account' : 'Sign in'}
+          </Link>
+          <Link className="quiet bag-button" href="/bag" aria-current={path === '/bag' ? 'page' : undefined}>Bag <span>{count}</span></Link>
+        </div>
       </div>
-      <nav className="shell menu" id="site-menu" hidden={!expanded} aria-label="Store">
-        <Link href="/" onClick={() => setExpanded(false)}>Home</Link>
-        <Link href="/first-drop" onClick={() => setExpanded(false)}>First Drop</Link>
-      </nav>
+      <dialog ref={menu} className="store-drawer" id="site-menu" aria-labelledby="store-menu-title"
+        onClose={() => {
+          setExpanded(false);
+          if (returnFocus.current) menuButton.current?.focus({ preventScroll: true });
+        }}
+        onKeyDown={event => {
+          if (event.key !== 'Escape' || event.target.closest('dialog') !== event.currentTarget) return;
+          event.preventDefault();
+          menu.current.close();
+        }}
+        onClick={event => {
+          if (event.target === event.currentTarget) menu.current.close();
+        }}>
+        <div className="store-drawer-content">
+          <div className="dialog-head">
+            <h2 id="store-menu-title">Menu</h2>
+            <form method="dialog"><button className="quiet" aria-label="Close menu">Close</button></form>
+          </div>
+          <nav className="store-drawer-nav" aria-label="Store">
+            <div className="store-drawer-collection">
+              <Link href="/first-drop?view=men" onNavigate={followMenuLink}>Men</Link>
+              <Link href="/first-drop?view=women" onNavigate={followMenuLink}>Women</Link>
+            </div>
+            <Link href="/" onNavigate={followMenuLink}>Home</Link>
+            <Link href="/first-drop" onNavigate={followMenuLink}>First Drop</Link>
+            <FitGuide className="quiet" />
+            <Link href="/checkout/confirmation" prefetch={false} onNavigate={followMenuLink}>Order Status</Link>
+          </nav>
+        </div>
+      </dialog>
     </header>
   );
 }
@@ -141,11 +207,11 @@ export function Campaign({ settings }) {
   const [shopPhase, setShopPhase] = useState('closed');
   const [size, setSize] = useState('');
   const [error, setError] = useState(false);
-  const available = settings.open && settings.colours.includes(colour);
+  const canAdd = !settings.open || settings.colours.includes(colour);
   const sheet = useRef(null);
   const pendingClose = useRef(null);
   const router = useRouter();
-  const { add } = useContext(StoreContext);
+  const { ready, count, changeQuantity } = useContext(StoreContext);
 
   useEffect(() => () => clearTimeout(pendingClose.current?.timer), []);
 
@@ -197,10 +263,13 @@ export function Campaign({ settings }) {
           <FitGuide />
         </div>
         <p className="status" role="status">{error ? 'Choose a size to continue.' : ''}</p>
-        <button className="primary" disabled={!available} onClick={() => {
-          if (!size) { setError(true); sheet.current.querySelector('.sizes button').focus(); return; }
-          closeShop(() => add(colour, size));
-        }}>{available ? 'Preorder' : 'Preorder unavailable'}</button>
+        <button className="primary" disabled={!canAdd || !ready} onClick={() => {
+          if (count < bagItemLimit && !size) { setError(true); sheet.current.querySelector('.sizes button').focus(); return; }
+          closeShop(() => {
+            if (count < bagItemLimit) changeQuantity(colour, size, 1);
+            router.push('/bag');
+          });
+        }}>{!canAdd ? 'Unavailable' : count >= bagItemLimit ? 'View bag' : 'Add to bag'}</button>
         <Link className="detail-link" href={`/product/${colour}`} onNavigate={event => {
           event.preventDefault();
           closeShop(() => router.push(`/product/${colour}`));
@@ -215,8 +284,10 @@ export function ProductView({ colour, settings }) {
   const [size, setSize] = useState('');
   const [error, setError] = useState(false);
   const details = useRef(null);
-  const { add } = useContext(StoreContext);
+  const { ready, count, changeQuantity } = useContext(StoreContext);
+  const router = useRouter();
   const available = settings.open && settings.colours.includes(colour);
+  const canAdd = !settings.open || available;
 
   return (
     <>
@@ -246,17 +317,18 @@ export function ProductView({ colour, settings }) {
               <FitGuide />
             </div>
             <p className="status" role="status">{error ? 'Choose a size to continue.' : ''}</p>
-            <p className="notice">{available ? settings.dispatch : 'Preorders for this colour are currently closed.'}</p>
+            {settings.open && <p className="notice">{available ? settings.dispatch : 'This colour is unavailable.'}</p>}
             <details><summary>Delivery, pickup &amp; exchanges</summary><p><Link href="/policies">View store policies</Link></p></details>
           </div>
         </section>
       </div>
       <div className="sticky"><div className="shell buy-bar">
         <div><strong className="price">{price}</strong><p className="buy-colour">{products[colour].name}{size ? ` · ${size}` : ''}</p></div>
-        <button className="primary" disabled={!available} onClick={() => {
-          if (!size) { setError(true); details.current.querySelector('.sizes button').focus(); return; }
-          add(colour, size);
-        }}>{available ? 'Preorder' : 'Preorder unavailable'}</button>
+        <button className="primary" disabled={!canAdd || !ready} onClick={() => {
+          if (count < bagItemLimit && !size) { setError(true); details.current.querySelector('.sizes button').focus(); return; }
+          if (count < bagItemLimit) changeQuantity(colour, size, 1);
+          router.push('/bag');
+        }}>{!canAdd ? 'Unavailable' : count >= bagItemLimit ? 'View bag' : 'Add to bag'}</button>
       </div></div>
     </>
   );

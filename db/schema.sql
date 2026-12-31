@@ -17,3 +17,16 @@ CREATE TABLE IF NOT EXISTS storefront_orders (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS storefront_orders_created_idx ON storefront_orders (created_at DESC);
+
+ALTER TABLE storefront_orders ADD COLUMN IF NOT EXISTS customer_id uuid;
+ALTER TABLE storefront_orders ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE storefront_orders FROM PUBLIC;
+DO $$
+BEGIN
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'anon') THEN
+    REVOKE ALL ON TABLE storefront_orders FROM anon;
+  END IF;
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'authenticated') THEN
+    REVOKE ALL ON TABLE storefront_orders FROM authenticated;
+  END IF;
+END $$;

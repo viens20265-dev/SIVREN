@@ -5,7 +5,7 @@ export default function robots() {
   const { siteUrl, index } = storefrontConfig();
   if (!index) return { rules: { userAgent: '*', disallow: '/' } };
   return {
-    rules: { userAgent: '*', allow: '/', disallow: ['/checkout', '/admin', '/api/'] },
+    rules: { userAgent: '*', allow: '/', disallow: ['/bag', '/checkout', '/sign-in', '/account', '/admin', '/api/'] },
     sitemap: `${siteUrl}/sitemap.xml`
   };
 }

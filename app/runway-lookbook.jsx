@@ -5,6 +5,13 @@ import { flushSync } from 'react-dom';
 import { price, products } from './catalog';
 
 const looks = Object.entries(products);
+const cast = {
+  'soft-sage': 'men',
+  'washed-black': 'men',
+  'chalk-white': 'women',
+  'dusty-taupe': 'men',
+  slate: 'women'
+};
 const runwayPositions = [9, 24, 50, 76, 91];
 const phonePositions = [9, 24.5, 50, 75.5, 91];
 const introDelay = 300;
@@ -28,7 +35,9 @@ export function RunwayLookbook({ colour, zoomed, shopMotion, onColour, onShop })
   const pending = useRef(null);
   const lastSwipe = useRef(-Infinity);
   const motion = useRef(null);
+  const inputFrame = useRef(0);
   const settleFrame = useRef(0);
+  const handoffFrame = useRef(0);
   const wheel = useRef({ travel: 0, timeout: 0 });
   const activeIndex = looks.findIndex(([slug]) => slug === colour);
   const activeLook = products[colour];
@@ -37,7 +46,9 @@ export function RunwayLookbook({ colour, zoomed, shopMotion, onColour, onShop })
   useEffect(() => () => {
     clearTimeout(pending.current);
     clearTimeout(wheel.current.timeout);
+    cancelAnimationFrame(inputFrame.current);
     cancelAnimationFrame(settleFrame.current);
+    cancelAnimationFrame(handoffFrame.current);
   }, []);
 
   useEffect(() => {
@@ -86,6 +97,8 @@ export function RunwayLookbook({ colour, zoomed, shopMotion, onColour, onShop })
 
   function clearMotion() {
     start.current = null;
+    cancelAnimationFrame(inputFrame.current);
+    inputFrame.current = 0;
     cancelAnimationFrame(settleFrame.current);
     settleFrame.current = 0;
     clearTimeout(wheel.current.timeout);
@@ -96,8 +109,16 @@ export function RunwayLookbook({ colour, zoomed, shopMotion, onColour, onShop })
       for (const key of ['x', 'scale', 'y', 'opacity', 'depth']) node.style.removeProperty(`--gesture-${key}`);
     }
     const stage = floor.current;
+    // Let the settled layout paint before transitions are enabled again.
+    stage.dataset.handoff = 'true';
     delete stage.dataset.tracking;
-    stage.style.removeProperty('--gesture-backdrop');
+    cancelAnimationFrame(handoffFrame.current);
+    handoffFrame.current = requestAnimationFrame(() => {
+      handoffFrame.current = requestAnimationFrame(() => {
+        delete stage.dataset.handoff;
+        handoffFrame.current = 0;
+      });
+    });
     const label = caption.current;
     delete label.dataset.tracking;
     for (const key of ['mix', 'dot', 'dot-opacity']) label.style.removeProperty(`--caption-${key}`);
@@ -151,15 +172,12 @@ export function RunwayLookbook({ colour, zoomed, shopMotion, onColour, onShop })
     });
     const positions = matchMedia('(min-width: 360px) and (max-width: 759px)').matches ? phonePositions : runwayPositions;
     motion.current = {
-      kind, models, positions, distance: clamp(width * .34, 95, 275), progress: 0,
+      kind, models, positions, width, distance: clamp(width * .34, 95, 275), progress: 0,
       sideScale: Number(style.getPropertyValue('--side-scale')),
       centerScale: Number(style.getPropertyValue('--center-scale')),
-      centerOffset: Number(style.getPropertyValue('--center-offset')),
-      backdrop: style.backgroundColor
+      centerOffset: Number(style.getPropertyValue('--center-offset'))
     };
-    stage.style.setProperty('--gesture-backdrop', motion.current.backdrop);
-    stage.dataset.tracking = 'true';
-    caption.current.dataset.tracking = 'true';
+    if (recycled) setRecycled(null);
     return true;
   }
 
@@ -169,11 +187,6 @@ export function RunwayLookbook({ colour, zoomed, shopMotion, onColour, onShop })
     const direction = Math.sign(progress) || 1;
     const targetIndex = wrapIndex(activeIndex + direction);
     const fraction = Math.abs(progress);
-    const nextBackdrop = looks[targetIndex][1].backdrop;
-    let backdrop = scene.backdrop;
-    if (fraction >= 1) backdrop = nextBackdrop;
-    else if (fraction > 0) backdrop = `color-mix(in oklab, ${backdrop} ${(1 - fraction) * 100}%, ${nextBackdrop})`;
-    floor.current.style.setProperty('--gesture-backdrop', backdrop);
     const nextName = `${looks[targetIndex][1].name} · Heavyweight Tee`;
     if (incomingName.current.textContent !== nextName) incomingName.current.textContent = nextName;
     const label = caption.current;
@@ -205,18 +218,33 @@ export function RunwayLookbook({ colour, zoomed, shopMotion, onColour, onShop })
         }
       }
       const values = {
-        x, opacity,
+        x: `${x * scene.width / 100}px`, opacity,
         y: mix(model.y, featured ? scene.centerOffset : 0, fraction),
         scale: mix(model.scale, featured ? scene.centerScale : scene.sideScale, fraction),
         depth: fraction < .5 ? model.depth : featured ? 10 : 5 - Math.abs(index - targetIndex)
       };
       for (const [key, value] of Object.entries(values)) model.node.style.setProperty(`--gesture-${key}`, String(value));
     }
+    if (!floor.current.dataset.tracking) {
+      floor.current.dataset.tracking = 'true';
+      label.dataset.tracking = 'true';
+    }
+  }
+
+  function queueMotion(progress) {
+    motion.current.progress = progress;
+    if (inputFrame.current) return;
+    inputFrame.current = requestAnimationFrame(() => {
+      inputFrame.current = 0;
+      if (motion.current) drawMotion(motion.current.progress);
+    });
   }
 
   function settleMotion(commit, direction = Math.sign(motion.current?.progress ?? 0)) {
     const scene = motion.current;
     if (!scene || settleFrame.current) return;
+    cancelAnimationFrame(inputFrame.current);
+    inputFrame.current = 0;
     const from = scene.progress;
     const target = commit ? direction : 0;
     const finish = () => {
@@ -247,7 +275,7 @@ export function RunwayLookbook({ colour, zoomed, shopMotion, onColour, onShop })
     const gesture = wheel.current;
     const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? event.currentTarget.clientWidth : 1;
     gesture.travel += event.deltaX * scale;
-    drawMotion(clamp(gesture.travel / motion.current.distance, -.95, .95));
+    queueMotion(clamp(gesture.travel / motion.current.distance, -.95, .95));
     clearTimeout(gesture.timeout);
     gesture.timeout = setTimeout(() => settleMotion(Math.abs(gesture.travel) >= 35), 135);
   }
@@ -263,7 +291,7 @@ export function RunwayLookbook({ colour, zoomed, shopMotion, onColour, onShop })
       origin.dragging = true;
       event.currentTarget.setPointerCapture(event.pointerId);
     }
-    drawMotion(clamp(-dx / motion.current.distance, -.95, .95));
+    queueMotion(clamp(-dx / motion.current.distance, -.95, .95));
   }
 
   function finishGesture(event) {
@@ -282,7 +310,7 @@ export function RunwayLookbook({ colour, zoomed, shopMotion, onColour, onShop })
       onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardFocused(false);
       }}>
-      <div ref={floor} className="runway-floor" data-engaged={activated} data-zoomed={zoomed} data-shop-motion={shopMotion}
+      <div ref={floor} className="runway-floor" data-engaged={activated || reducedMotion} data-zoomed={zoomed} data-shop-motion={shopMotion}
         style={{ '--look-backdrop': activeLook.backdrop }}
         onPointerDown={event => {
           if (zoomed || !event.isPrimary || event.button !== 0) return;
@@ -318,7 +346,7 @@ export function RunwayLookbook({ colour, zoomed, shopMotion, onColour, onShop })
               '--depth': 5 - distance
             }}>
               <div className="runway-figure">
-                <img src={`/runway-${slug}.webp`} alt="" draggable="false" loading="eager" />
+                <img src={`/runway-models/${cast[slug]}-${slug}.webp`} alt="" width={200} height={481} draggable="false" />
                 <button className="tee-hit-area" type="button" aria-label={`Shop ${look.name}`}
                   disabled={zoomed} onClick={event => {
                     if (event.detail === 0 || performance.now() - lastSwipe.current > 350) shop(index);

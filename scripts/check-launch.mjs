@@ -1,6 +1,6 @@
 import { storefrontConfig } from '../lib/config.mjs';
 
-const config = storefrontConfig();
+const config = storefrontConfig({ ...process.env, NODE_ENV: 'production' });
 if (config.missing.length || process.env.PREORDERS_OPEN !== 'on' || !process.env.RAZORPAY_KEY_ID?.startsWith('rzp_live_')) {
   console.error('Live checkout is not ready. Review the README launch checklist.');
   for (const key of config.missing) console.error(`Missing or invalid: ${key}`);
