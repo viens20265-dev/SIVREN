@@ -24,13 +24,11 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 export function RunwayLookbook({ colour, zoomed, shopMotion, onColour, onShop }) {
   const [activated, setActivated] = useState(false);
   const [recycled, setRecycled] = useState(null);
-  const [paused, setPaused] = useState(false);
   const [keyboardFocused, setKeyboardFocused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const floor = useRef(null);
   const caption = useRef(null);
   const incomingName = useRef(null);
-  const rotationControl = useRef(null);
   const start = useRef(null);
   const pending = useRef(null);
   const lastSwipe = useRef(-Infinity);
@@ -41,7 +39,7 @@ export function RunwayLookbook({ colour, zoomed, shopMotion, onColour, onShop })
   const wheel = useRef({ travel: 0, timeout: 0 });
   const activeIndex = looks.findIndex(([slug]) => slug === colour);
   const activeLook = products[colour];
-  const autoPlaying = !paused && !keyboardFocused && !reducedMotion && !shopMotion;
+  const autoPlaying = !keyboardFocused && !reducedMotion && !shopMotion;
 
   useEffect(() => () => {
     clearTimeout(pending.current);
@@ -306,7 +304,7 @@ export function RunwayLookbook({ colour, zoomed, shopMotion, onColour, onShop })
 
   return (
     <section className="runway shell" aria-labelledby="runway-title"
-      onFocus={event => setKeyboardFocused(event.target !== rotationControl.current && event.target.matches(':focus-visible'))}
+      onFocus={event => setKeyboardFocused(event.target.matches(':focus-visible'))}
       onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardFocused(false);
       }}>
@@ -359,7 +357,7 @@ export function RunwayLookbook({ colour, zoomed, shopMotion, onColour, onShop })
       <div ref={caption} className="runway-caption" style={{ '--active-dot': activeIndex }}>
         <div className="runway-product">
           <div>
-            <h1 id="runway-title">First Drop</h1>
+            <h1 id="runway-title">The Collection</h1>
             <p className="runway-look-label">
               <span className="sr-only" aria-live={autoPlaying ? 'off' : 'polite'}>{activeLook.name} · Heavyweight Tee</span>
               <span className="runway-look-current" aria-hidden="true">{activeLook.name} · Heavyweight Tee</span>
@@ -376,18 +374,6 @@ export function RunwayLookbook({ colour, zoomed, shopMotion, onColour, onShop })
           ))}
         </div>
         <button className="primary runway-cta" onClick={() => shop()}>Shop this tee</button>
-        <div className="runway-instructions">
-          <p>Swipe or choose a colour. Tap the tee to shop.</p>
-          {!reducedMotion && (
-            <button ref={rotationControl} type="button" className="quiet runway-rotation"
-              onClick={() => {
-                if (!paused && motion.current?.kind === 'auto') clearMotion();
-                setPaused(!paused);
-              }}>
-              {paused ? 'Play colour rotation' : 'Pause colour rotation'}
-            </button>
-          )}
-        </div>
       </div>
     </section>
   );

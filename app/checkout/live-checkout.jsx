@@ -125,7 +125,7 @@ export function LiveCheckout({ settings, customer }) {
     <div className="checkout-heading"><h1>{settings.open ? 'Checkout' : 'Review order'}</h1></div>
     {pending && <p><Link href="/checkout/confirmation">Check your latest order status</Link></p>}
     {!ready ? <p role="status">Loading bag…</p> : !bag.length ? (
-      <div className="checkout-card"><h2>Your bag is empty</h2><Link className="primary checkout-link" href="/first-drop">Explore First Drop</Link></div>
+      <div className="checkout-card"><h2>Your bag is empty</h2><Link className="primary checkout-link" href="/first-drop">Explore the Collection</Link></div>
     ) : !settings.open ? <div className="checkout-grid">
       <section className="checkout-card checkout-form">
         <FulfilmentOptions settings={settings} method={method} setMethod={setMethod} />
@@ -202,7 +202,7 @@ export function LiveConfirmation({ settings }) {
         {order.method === 'pickup' && <p>{settings.pickup}</p>}
         <p>{order.status.replaceAll('_', ' ')}</p>
         {order.status === 'awaiting_payment' && <button className="primary checkout-link" onClick={() => setRefresh(n => n + 1)}>Check payment status</button>}
-        <Link className="detail-link" href="/first-drop">Back to First Drop</Link>
+        <Link className="detail-link" href="/first-drop">Back to the Collection</Link>
       </section>
       <Summary method={order.method} items={order.items} subtotal={order.subtotal} shipping={order.shipping} />
     </div>}
