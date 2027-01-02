@@ -183,7 +183,7 @@ export function StoreHeader() {
               <Link href="/first-drop?view=women" onNavigate={followMenuLink}>Women</Link>
             </div>
             <Link href="/" onNavigate={followMenuLink}>Home</Link>
-            <Link href="/first-drop" onNavigate={followMenuLink}>First Drop</Link>
+            <Link href="/first-drop" onNavigate={followMenuLink}>The Collection</Link>
             <FitGuide className="quiet" />
             <Link href="/checkout/confirmation" prefetch={false} onNavigate={followMenuLink}>Order Status</Link>
           </nav>
@@ -292,7 +292,7 @@ export function ProductView({ colour, settings }) {
   return (
     <>
       <div className="shell">
-        <Link href="/first-drop" className="back">← First Drop</Link>
+        <Link href="/first-drop" className="back">← The Collection</Link>
         <section className="product-layout product-refined">
           <div>
             {view === 'model' ? <LookbookPhoto colour={colour} /> : <GarmentPhoto colour={colour} view={view} />}
@@ -301,7 +301,7 @@ export function ProductView({ colour, settings }) {
             </div>
           </div>
           <div className="product-copy" ref={details}>
-            <span className="badge">{available ? 'Preorder' : 'First Drop'}</span>
+            <span className="badge">{available ? 'Preorder' : 'The Collection'}</span>
             <h1>The Heavyweight Tee</h1>
             <strong className="price">{price}</strong>
             <p>240 GSM combed cotton · Boxy fit · Made in India</p>
@@ -322,6 +322,21 @@ export function ProductView({ colour, settings }) {
           </div>
         </section>
       </div>
+      <section className="editorial-banner editorial-banner--fabric" aria-labelledby="product-fabric-title">
+        <div className="editorial-banner-media">
+          <img src="/fabric-banner.jpg" width={1344} height={756}
+            alt="Close-up of layered 240 GSM combed-cotton jersey tees showing thick ribbed collars" />
+        </div>
+        <div className="editorial-banner-content">
+          <div className="shell">
+            <div className="editorial-banner-copy">
+              <p className="editorial-eyebrow">Fabric &amp; Craft</p>
+              <h2 id="product-fabric-title">240 GSM combed cotton.</h2>
+              <p className="editorial-lead">Structured jersey knit with a dense ribbed neckline designed to hold its drape over time.</p>
+            </div>
+          </div>
+        </div>
+      </section>
       <div className="sticky"><div className="shell buy-bar">
         <div><strong className="price">{price}</strong><p className="buy-colour">{products[colour].name}{size ? ` · ${size}` : ''}</p></div>
         <button className="primary" disabled={!canAdd || !ready} onClick={() => {
